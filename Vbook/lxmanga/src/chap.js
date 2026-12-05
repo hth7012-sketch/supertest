@@ -4,27 +4,26 @@ function execute(url) {
     url = url.replace(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img, BASE_URL);
 
     var browser = Engine.newBrowser();
-    browser.launch(url, 6000);
+    browser.launch(url, 8000);
 
-    // 1. Chặn web tự mở tab quảng cáo mới (window.open)
-    // 2. Tự động bấm nút "OK, tiếp tục" tối đa 6 lần liên tiếp
+    // Chặn popup quảng cáo, tự bấm nút "OK / Tiếp tục / Đọc" và cuộn trang để load lazy-load
     var scriptAutoClick = ""
         + "window.open = function() { return null; };"
         + "var count = 0;"
         + "var timer = setInterval(function() {"
         + "   var btns = document.querySelectorAll('button, a');"
         + "   for (var i = 0; i < btns.length; i++) {"
-        + "       var txt = btns[i].innerText || '';"
-        + "       if (txt.indexOf('OK') >= 0 || txt.indexOf('tiếp tục') >= 0) {"
+        + "       var txt = (btns[i].innerText || '').trim();"
+        + "       if (txt.indexOf('OK') >= 0 || txt.indexOf('tiếp tục') >= 0 || txt.indexOf('Tiếp tục') >= 0) {"
         + "           btns[i].click();"
         + "           break;"
         + "       }"
         + "   }"
+        + "   window.scrollBy(0, 1500);"
         + "   count++;"
         + "   if (count >= 6) clearInterval(timer);"
         + "}, 1000);";
 
-    // Chạy script tự động bấm trong 7 giây
     browser.callJs(scriptAutoClick, 7000);
 
     var doc = browser.html();
@@ -32,25 +31,34 @@ function execute(url) {
 
     if (doc) {
         var data = [];
-        var imgs = doc.select("img");
+        // Ưu tiên lấy ảnh trong khung nội dung chap; nếu không có (OneShot) thì quét toàn bộ img
+        var imgs = doc.select("#content_chap img, .chapter-content img, .box-chap img");
+        if (imgs.size() === 0) {
+            imgs = doc.select("img");
+        }
 
         for (var i = 0; i < imgs.size(); i++) {
             var e = imgs.get(i);
-            var link = e.attr("data-src");
-            if (!link) link = e.attr("data-original");
-            if (!link) link = e.attr("src");
+            var link = e.attr("data-src") || e.attr("data-original") || e.attr("data-lazy-src") || e.attr("src");
 
-            // Lọc đúng ảnh truyện từ server ảnh của LXManga
-            if (link && (link.indexOf("s3.lxmanga") >= 0 || link.indexOf("/images/") >= 0) && link.indexOf("/gifs/") < 0 && link.indexOf("/covers/") < 0) {
-                if (link.startsWith("//")) {
-                    link = "https:" + link;
-                }
-                data.push({
-                    link: link,
-                    headers: {
-                        "Referer": BASE_URL + "/"
-                    }
-                });
+            if (!link) continue;
+            link = link.trim();
+
+            if (link.startsWith("//")) {
+                link = "https:" + link;
+            }
+
+            // Loại bỏ ảnh rác: base64 placeholder, gif quảng cáo, avatar, ảnh bìa, logo/icon
+            if (link.startsWith("http")
+                && link.indexOf("data:image") < 0
+                && link.indexOf(".gif") < 0
+                && link.indexOf("/gifs/") < 0
+                && link.indexOf("/covers/") < 0
+                && link.indexOf("/avatars/") < 0
+                && link.indexOf("logo") < 0
+                && link.indexOf("icon") < 0
+                && data.indexOf(link) < 0) {
+                data.push(link);
             }
         }
         return Response.success(data);
