@@ -10,7 +10,7 @@ Sửa GITHUB_USER / REPO / BRANCH bên dưới cho đúng repo của bạn.
 import json, os, zipfile
 
 GITHUB_USER = "hth7012-sketch"
-REPO = "mangaaa"
+REPO = "supertest"
 BRANCH = "main"
 AUTHOR = "Hà Hiếu"
 DESCRIPTION = "Kho tiện ích vBook cá nhân"
@@ -18,7 +18,7 @@ DESCRIPTION = "Kho tiện ích vBook cá nhân"
 SKIP = {".git", ".github", "NClientV3", "__pycache__"}
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-RAW = "https://raw.githubusercontent.com/%s/%s/%s" % (GITHUB_USER, REPO, BRANCH)
+RAW = "https://raw.githubusercontent.com/%s/%s/%s/Vbook" % (GITHUB_USER, REPO, BRANCH)
 
 
 def build_zip(folder):

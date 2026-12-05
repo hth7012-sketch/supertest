@@ -1,37 +1,45 @@
 load('config.js');
 
 function execute(url) {
-    url = url.replace(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img, BASE_URL);
+    url = normalizeUrl(url);
     var response = fetch(url);
     if (response.ok) {
         var doc = response.html();
 
-        // Tách link ảnh bìa từ thuộc tính style="background-image: url('...')"
-        var coverStyle = doc.select(".cover-frame .cover").first().attr("style");
-        var coverMatch = coverStyle.match(/url\(['"]?(.*?)['"]?\)/);
-        var cover = coverMatch ? coverMatch[1] : "";
+        var coverEl = doc.select(".cover-frame .cover").first();
+        var coverStyle = coverEl ? coverEl.attr("style") : "";
+        var coverMatch = coverStyle ? coverStyle.match(/url\(['"]?(.*?)['"]?\)/) : null;
+        var cover = coverMatch ? normalizeUrl(coverMatch[1]) : "";
+        if (!cover && coverEl) cover = normalizeUrl(coverEl.attr("data-bg"));
 
-        // Lấy danh sách thể loại
         var genres = [];
         var genreEls = doc.select("a[href*='/the-loai/']");
         for (var i = 0; i < genreEls.size(); i++) {
-            genres.push(genreEls.get(i).text().trim());
+            var genre = genreEls.get(i).text().trim();
+            if (genre && genres.indexOf(genre) < 0) genres.push(genre);
         }
 
-        // Lấy tác giả
         var author = doc.select("a[href*='/tac-gia/']").text().trim();
         if (!author) author = "Đang cập nhật";
 
-        var infoText = doc.select(".md\\:col-span-2 .grow").first().text();
+        var nameEl = doc.select("span.grow.text-lg.font-semibold").first();
+        if (!nameEl) nameEl = doc.select("h1").first();
+        var name = nameEl ? nameEl.text().trim() : "";
+
+        var infoEl = doc.select(".md\\:col-span-2 .grow").first();
+        var infoText = infoEl ? infoEl.text() : doc.text();
+        var detailEl = doc.select(".description, [id*='description'], .md\\:col-span-2 .grow").first();
+        var detail = detailEl ? detailEl.html() : "";
+        if (!detail) detail = genres.length > 0 ? "Thể loại: " + genres.join(", ") : "";
 
         return Response.success({
-            name: doc.select("span.grow.text-lg.font-semibold").first().text().trim(),
+            name: name,
             cover: cover,
             host: BASE_URL,
             author: author,
             description: genres.length > 0 ? "Thể loại: " + genres.join(", ") : "",
-            detail: doc.select(".md\\:col-span-2 .grow").first().html(),
-            ongoing: infoText.indexOf("Đang tiến hành") >= 0
+            detail: detail,
+            ongoing: infoText.indexOf("Đang tiến hành") >= 0 || infoText.indexOf("ongoing") >= 0
         });
     }
     return null;

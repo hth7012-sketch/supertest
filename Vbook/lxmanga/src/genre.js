@@ -13,12 +13,13 @@ function execute() {
             var href = e.attr("href");
             var title = e.text().trim();
 
-            // Lọc trùng lặp và bỏ qua thẻ rỗng
+            href = normalizeUrl(href);
             if (href && title && !addedUrls[href]) {
-                addedUrls[href] = true;
+                var key = href.replace(/\/+$/, '');
+                addedUrls[key] = true;
                 genreList.push({
                     title: title,
-                    input: href,
+                    input: key,
                     script: "gen.js"
                 });
             }

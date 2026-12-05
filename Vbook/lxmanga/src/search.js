@@ -16,12 +16,15 @@ function execute(key, page) {
             if (coverDiv) {
                 var cover = coverDiv.attr("data-bg");
                 if (!cover) cover = coverDiv.attr("data-src");
+                var name = coverDiv.attr("aria-label") || e.attr("title") || "";
+                var link = e.attr("href");
+                if (!name || !link) continue;
 
                 novelList.push({
-                    name: coverDiv.attr("aria-label"),
-                    link: e.attr("href"),
+                    name: name,
+                    link: normalizeUrl(link),
                     description: "",
-                    cover: cover,
+                    cover: normalizeUrl(cover),
                     host: BASE_URL
                 });
             }

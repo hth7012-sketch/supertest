@@ -2,35 +2,19 @@ load('config.js');
 
 function execute(url, page) {
     if (!page) page = '1';
-
-    // Nếu url chưa chứa tên miền thì nối thêm BASE_URL
-    if (url.indexOf("http") !== 0) {
-        url = BASE_URL + url;
-    }
-
-    // Xử lý nối tham số phân trang ?page= hoặc &page= cho LXManga
-    var targetUrl = url;
-    if (targetUrl.indexOf("?") >= 0) {
-        targetUrl += "&page=" + page;
-    } else {
-        targetUrl += "?page=" + page;
-    }
+    var targetUrl = replacePage(url, page);
 
     var response = fetch(targetUrl);
     if (response.ok) {
         var doc = response.html();
         var novelList = [];
 
-        // Tìm nút trang tiếp theo (nếu có) hoặc tự động tăng số trang
         var next = "";
         var nextBtn = doc.select("a[rel=next]").first();
         if (nextBtn) {
             next = (parseInt(page) + 1).toString();
-        } else if (doc.select("a:has(.cover-frame)").size() > 0) {
-            next = (parseInt(page) + 1).toString();
         }
 
-        // Duyệt qua từng ô truyện của LXManga
         var el = doc.select("a:has(.cover-frame)");
         for (var i = 0; i < el.size(); i++) {
             var e = el.get(i);
@@ -38,17 +22,30 @@ function execute(url, page) {
             if (coverDiv) {
                 var cover = coverDiv.attr("data-bg");
                 if (!cover) cover = coverDiv.attr("data-src");
+                if (!cover) {
+                    var style = coverDiv.attr("style");
+                    var match = style ? style.match(/url\(['"]?(.*?)['"]?\)/) : null;
+                    cover = match ? match[1] : "";
+                }
+
+                var name = coverDiv.attr("aria-label") || e.attr("title") || "";
+                var link = e.attr("href");
+                if (!name || !link) continue;
 
                 novelList.push({
-                    name: coverDiv.attr("aria-label"),
-                    link: e.attr("href"),
+                    name: name,
+                    link: normalizeUrl(link),
                     description: "",
-                    cover: cover,
+                    cover: normalizeUrl(cover),
                     host: BASE_URL
                 });
             }
         }
 
+        if (novelList.length > 0 && !next) {
+            var current = parseInt(page);
+            if (current < 1000) next = (current + 1).toString();
+        }
         return Response.success(novelList, next);
     }
 
