@@ -1,0 +1,24 @@
+{
+  "home": {
+    "url": "",
+    "page": "1"
+  },
+  "genre": {},
+  "gen": {
+    "url": "https://lxmanga.top/danh-sach?sort=-updated_at",
+    "page": "1"
+  },
+  "search": {
+    "key": "goblin",
+    "page": "1"
+  },
+  "detail": {
+    "url": "https://lxmanga.top/truyen/giac-mong-ban-ngay"
+  },
+  "toc": {
+    "url": "https://lxmanga.top/truyen/giac-mong-ban-ngay"
+  },
+  "chap": {
+    "url": "https://lxmanga.top/truyen/giac-mong-ban-ngay/chuong-1"
+  }
+}

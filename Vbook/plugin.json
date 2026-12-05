@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "author": "Hà  Hiếu",
+    "description": "Kho tiện ích vBook cá nhân"
+  },
+  "data": [
+    {
+      "name": "LXManga",
+      "author": "Hà  Hiếu",
+      "path": "https://raw.githubusercontent.com/hth7012-sketch/lxmanga/main/lxmanga/plugin.zip",
+
+      "version": 1,
+      "source": "https://lxmanga.top",
+      
+      "description": "Đọc truyện tranh tại LXManga",
+      "type": "comic",
+      "locale": "vi_VN",
+      "tag": "nsfw"
+    }
+  ]
+}

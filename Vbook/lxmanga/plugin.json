@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "name": "LXManga",
+    "author": "Hà Hiếu",
+    "version": 1,
+    "source": "https://lxmanga.top",
+    "regexp": "(https?://)?(www\\.)?lx(manga|hentai)[a-z0-9]*\\.[a-z]{2,6}/truyen/.+",
+    "description": "Đọc truyện tranh tại LXManga",
+    "locale": "vi_VN",
+    "language": "javascript",
+    "type": "comic"
+  },
+  "script": {
+    "home": "home.js",
+    "genre": "genre.js",
+    "detail": "detail.js",
+    "search": "search.js",
+    "toc": "toc.js",
+    "chap": "chap.js"
+  },
+  "config": {
+    "CONFIG_URL": {
+      "title": "Tên miền LXManga",
+      "mode": "input",
+      "default": "https://lxmanga.top"
+    }
+  }
+}

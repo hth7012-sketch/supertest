@@ -1,0 +1,22 @@
+load('config.js');
+
+function execute(url) {
+    url = url.replace(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img, BASE_URL);
+    var response = fetch(url);
+    if (response.ok) {
+        var doc = response.html();
+        var list = [];
+        var el = doc.select("ul.overflow-y-auto a");
+
+        for (var i = 0; i < el.size(); i++) {
+            var e = el.get(i);
+            list.unshift({
+                name: e.select("span.text-ellipsis").text().trim(),
+                url: e.attr("href"),
+                host: BASE_URL
+            });
+        }
+        return Response.success(list);
+    }
+    return null;
+}
