@@ -8,9 +8,18 @@ function execute(url) {
     }
 
     var browser = Engine.newBrowser();
-    browser.launch(url, 15000);
+    // Chặn các trang quảng cáo mở tab mới hoặc chuyển hướng ra ngoài domain lxmanga
+    browser.block([".*doubleclick.*", ".*googlesyndication.*", ".*adserver.*", ".*popads.*", ".*shopee.*", ".*lazada.*"]);
+    
+    // Mở trang chương và chờ tối đa 20 giây
+    browser.launch(url, 20000);
 
-    // Tự động bấm OK nếu Cloudflare đã xanh, và thu thập cả ảnh Canvas lẫn ảnh IMG thường
+    // Kiểm tra xem trang có bị trắng (<html><head></head><body></body></html>) không; nếu trắng thì ép reload bằng JS
+    var bodyLen = browser.callJs("return document.body ? document.body.innerHTML.length : 0;", 2000);
+    if (!bodyLen || parseInt(bodyLen) < 50) {
+        browser.callJs("window.location.href = '" + url + "';", 5000);
+    }
+
     var scriptExtract = ""
         + "window.open = function() { return null; };"
         + "window._vbookResult = null;"
@@ -40,7 +49,7 @@ function execute(url) {
         + "   if (!clicked && (containers.length > 0 || validImgs.length >= 3)) {"
         + "       window.scrollBy(0, 2500);"
         + "       _tick++;"
-        + "       if (_tick >= 3) {"
+        + "       if (_tick >= 4) {"
         + "           clearInterval(_timer);"
         + "           var out = [];"
         + "           if (containers.length > 0) {"
@@ -80,16 +89,17 @@ function execute(url) {
         }
     }
 
-    var pageTitle = browser.callJs("return document.title;", 1000);
+    var debugUrl = browser.callJs("return window.location.href;", 1000);
+    var debugHtml = browser.callJs("return document.body ? document.body.innerText.substring(0, 120) : 'EMPTY';", 1000);
     browser.close();
 
     if (!raw) {
-        return Response.error("Kẹt xác minh Cloudflare (Title: " + pageTitle + "). Hãy bấm nút 'Trang nguồn' bên dưới, bấm OK 1 lần rồi quay lại bấm 'Tải lại'!");
+        return Response.error("URL hiện tại: " + debugUrl + " | Nội dung: " + debugHtml);
     }
 
     var data = JSON.parse(raw);
     if (data && data.length > 0) {
         return Response.success(data);
     }
-    return Response.error("Không tìm thấy ảnh sau khi vượt xác minh tại: " + url);
+    return Response.error("Không có ảnh tại: " + debugUrl);
 }
