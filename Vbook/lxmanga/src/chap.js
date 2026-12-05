@@ -7,65 +7,89 @@ function execute(url) {
         url = url.replace(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img, BASE_URL);
     }
 
-    var doc = null;
+    var browser = Engine.newBrowser();
+    browser.launch(url, 15000);
 
-    // Cách 1: Thử tải trực tiếp bằng fetch (vượt qua lỗi trình duyệt ngầm không load được)
-    var response = fetch(url, {
-        headers: {
-            "Referer": BASE_URL + "/",
-            "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+    // Script chạy trong trang: tự bấm xác minh, cuộn tải hết puzzle canvas, và ghép 36 mảnh mỗi trang thành 1 ảnh Base64
+    var scriptMergePuzzle = ""
+        + "window.open = function() { return null; };"
+        + "window._vbookImages = null;"
+        + "var _step = 0;"
+        + "var _timer = setInterval(function() {"
+        + "   var btns = document.querySelectorAll('button, a');"
+        + "   var clicked = false;"
+        + "   for (var i = 0; i < btns.length; i++) {"
+        + "       var txt = (btns[i].innerText || '').trim();"
+        + "       if (txt.indexOf('OK, tiếp tục') >= 0 || txt === 'OK' || txt.indexOf('tiếp tục') >= 0) {"
+        + "           if (!btns[i].disabled && btns[i].offsetParent !== null) {"
+        + "               btns[i].click();"
+        + "               clicked = true;"
+        + "               break;"
+        + "           }"
+        + "       }"
+        + "   }"
+        + "   var containers = document.querySelectorAll('[id^=\"puzzle-container-img-\"]');"
+        + "   if (!clicked && containers.length > 0) {"
+        + "       window.scrollBy(0, 2500);"
+        + "       _step++;"
+        + "       if (_step >= 4) {"
+        + "           clearInterval(_timer);"
+        + "           var result = [];"
+        + "           for (var c = 0; c < containers.length; c++) {"
+        + "               var box = containers[c];"
+        + "               var pieces = box.querySelectorAll('canvas.puzzle-piece');"
+        + "               if (pieces.length === 0) continue;"
+        + "               var origW = parseInt(box.getAttribute('data-original-width')) || box.offsetWidth;"
+        + "               var origH = parseInt(box.getAttribute('data-original-height')) || box.offsetHeight;"
+        + "               var boxW = box.offsetWidth || origW;"
+        + "               var boxH = box.offsetHeight || origH;"
+        + "               var scaleX = origW / boxW;"
+        + "               var scaleY = origH / boxH;"
+        + "               var merged = document.createElement('canvas');"
+        + "               merged.width = origW;"
+        + "               merged.height = origH;"
+        + "               var ctx = merged.getContext('2d');"
+        + "               for (var p = 0; p < pieces.length; p++) {"
+        + "                   var piece = pieces[p];"
+        + "                   var left = parseFloat(piece.style.left) || 0;"
+        + "                   var top = parseFloat(piece.style.top) || 0;"
+        + "                   var pw = parseFloat(piece.style.width) || piece.width;"
+        + "                   var ph = parseFloat(piece.style.height) || piece.height;"
+        + "                   ctx.drawImage(piece, Math.round(left * scaleX), Math.round(top * scaleY), Math.round(pw * scaleX), Math.round(ph * scaleY));"
+        + "               }"
+        + "               result.push(merged.toDataURL('image/jpeg', 0.85));"
+        + "           }"
+        + "           window._vbookImages = JSON.stringify(result);"
+        + "       }"
+        + "   }"
+        + "}, 1200);";
+
+    browser.callJs(scriptMergePuzzle, 2000);
+
+    var rawJson = null;
+    // Chờ linh hoạt tối đa ~25 giây để bấm xong xác minh và ghép xong toàn bộ trang canvas
+    for (var t = 0; t < 17; t++) {
+        var res = browser.callJs("return window._vbookImages;", 1500);
+        if (res && res !== "null" && res !== "undefined" && res.length > 10) {
+            rawJson = res;
+            break;
         }
-    });
-
-    if (response.ok) {
-        doc = response.html();
     }
 
-    // Cách 2: Nếu fetch không lấy được HTML hoặc không thấy thẻ img, mới mở Browser
-    if (!doc || doc.select("img").size() < 3) {
-        var browser = Engine.newBrowser();
-        browser.launch(url, 10000);
-        browser.callJs("window.open = function(){ return null; }; window.scrollTo(0, document.body.scrollHeight);", 5000);
-        doc = browser.html();
-        browser.close();
+    browser.close();
+
+    if (!rawJson) {
+        return Response.error("Chưa ghép được ảnh puzzle (hoặc còn kẹt xác minh) tại: " + url);
     }
 
-    if (!doc) {
-        return Response.error("Không tải được trang: " + url);
-    }
-
-    var data = [];
-    var imgs = doc.select("img");
-
-    for (var i = 0; i < imgs.size(); i++) {
-        var e = imgs.get(i);
-        var link = e.attr("data-src") || e.attr("data-original") || e.attr("data-lazy-src") || e.attr("src");
-        if (!link) continue;
-        link = link.trim();
-
-        if (link.startsWith("//")) {
-            link = "https:" + link;
-        } else if (link.startsWith("/")) {
-            link = BASE_URL + link;
+    try {
+        var data = JSON.parse(rawJson);
+        if (data && data.length > 0) {
+            return Response.success(data);
         }
-
-        // Lọc đúng link ảnh (bỏ qua icon, logo, avatar, gif, ảnh bìa)
-        if (link.startsWith("http")
-            && link.indexOf("data:image") < 0
-            && link.indexOf(".gif") < 0
-            && link.indexOf("/gifs/") < 0
-            && link.indexOf("/covers/") < 0
-            && link.indexOf("/avatars/") < 0
-            && link.indexOf("logo") < 0
-            && link.indexOf("icon") < 0
-            && data.indexOf(link) < 0) {
-            data.push(link);
-        }
+    } catch (e) {
+        return Response.error("Lỗi giải mã dữ liệu ảnh: " + e.message);
     }
 
-    if (data.length === 0) {
-        return Response.error("0 ảnh tìm thấy tại URL: " + url);
-    }
-
-    return Response.success(data);
+    return Response.error("Danh sách ảnh puzzle rỗng tại: " + url);
 }

@@ -2,7 +2,7 @@
   "metadata": {
     "name": "LXManga",
     "author": "Hà Hiếu",
-    "version": 3,
+    "version": 4,
     "source": "https://lxmanga.top",
     "regexp": "(https?://)?(www\\.)?lx(manga|hentai)[a-z0-9]*\\.[a-z]{2,6}/truyen/.+",
     "description": "Đọc truyện tranh tại LXManga",
