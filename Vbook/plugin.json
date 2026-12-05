@@ -8,7 +8,7 @@
       "name": "LXManga",
       "author": "Hà Hiếu",
       "path": "https://raw.githubusercontent.com/hth7012-sketch/supertest/main/Vbook/lxmanga/plugin.zip",
-      "version": 9,
+      "version": 7,
       "source": "https://lxmanga.top",
       "description": "Đọc truyện tranh tại LXManga",
       "type": "comic",
