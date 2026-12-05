@@ -8,21 +8,12 @@ function execute(url) {
     }
 
     var browser = Engine.newBrowser();
-    // Chặn các trang quảng cáo mở tab mới hoặc chuyển hướng ra ngoài domain lxmanga
     browser.block([".*doubleclick.*", ".*googlesyndication.*", ".*adserver.*", ".*popads.*", ".*shopee.*", ".*lazada.*"]);
-    
-    // Mở trang chương và chờ tối đa 20 giây
-    browser.launch(url, 20000);
+    browser.launch(url, 15000);
 
-    // Kiểm tra xem trang có bị trắng (<html><head></head><body></body></html>) không; nếu trắng thì ép reload bằng JS
-    var bodyLen = browser.callJs("return document.body ? document.body.innerHTML.length : 0;", 2000);
-    if (!bodyLen || parseInt(bodyLen) < 50) {
-        browser.callJs("window.location.href = '" + url + "';", 5000);
-    }
-
-    var scriptExtract = ""
+    // Tạo thẻ ẩn #vbook-out trong DOM để giao tiếp dữ liệu giữa JS và vBook
+    var scriptInject = ""
         + "window.open = function() { return null; };"
-        + "window._vbookResult = null;"
         + "var _tick = 0;"
         + "var _timer = setInterval(function() {"
         + "   var btns = document.querySelectorAll('button, a');"
@@ -73,33 +64,45 @@ function execute(url) {
         + "           } else {"
         + "               out = validImgs;"
         + "           }"
-        + "           window._vbookResult = JSON.stringify(out);"
+        + "           var div = document.getElementById('vbook-out') || document.createElement('div');"
+        + "           div.id = 'vbook-out';"
+        + "           div.style.display = 'none';"
+        + "           div.textContent = JSON.stringify(out);"
+        + "           document.body.appendChild(div);"
         + "       }"
         + "   }"
         + "}, 1200);";
 
-    browser.callJs(scriptExtract, 2000);
+    browser.callJs(scriptInject, 2000);
 
-    var raw = null;
+    var rawJson = "";
+    var lastDoc = null;
+
+    // Đọc DOM thực tế qua browser.html() tối đa 15 lần (mỗi lần cách nhau 1.5s)
     for (var t = 0; t < 15; t++) {
-        var r = browser.callJs("return window._vbookResult;", 1500);
-        if (r && r !== "null" && r !== "undefined" && r.length > 10) {
-            raw = r;
-            break;
+        lastDoc = browser.html();
+        if (lastDoc) {
+            var outEl = lastDoc.select("#vbook-out");
+            if (outEl.size() > 0) {
+                rawJson = outEl.text().trim();
+                if (rawJson.length > 5) break;
+            }
         }
+        // Ngủ 1.5 giây bằng callJs rỗng để chờ WebView xử lý
+        browser.callJs("void(0);", 1500);
     }
 
-    var debugUrl = browser.callJs("return window.location.href;", 1000);
-    var debugHtml = browser.callJs("return document.body ? document.body.innerText.substring(0, 120) : 'EMPTY';", 1000);
     browser.close();
 
-    if (!raw) {
-        return Response.error("URL hiện tại: " + debugUrl + " | Nội dung: " + debugHtml);
+    if (!rawJson) {
+        var title = lastDoc ? lastDoc.title() : "NO_DOC";
+        var bodyPreview = lastDoc ? lastDoc.body().text().substring(0, 120) : "NO_BODY";
+        return Response.error("Chưa lấy được #vbook-out | Title: " + title + " | Text: " + bodyPreview);
     }
 
-    var data = JSON.parse(raw);
+    var data = JSON.parse(rawJson);
     if (data && data.length > 0) {
         return Response.success(data);
     }
-    return Response.error("Không có ảnh tại: " + debugUrl);
+    return Response.error("Mảng ảnh rỗng sau khi ghép canvas tại: " + url);
 }
