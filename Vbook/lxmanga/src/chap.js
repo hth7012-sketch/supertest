@@ -10,11 +10,11 @@ function execute(url) {
     var browser = Engine.newBrowser();
     browser.launch(url, 15000);
 
-    // Script chạy trong trang: tự bấm xác minh, cuộn tải hết puzzle canvas, và ghép 36 mảnh mỗi trang thành 1 ảnh Base64
-    var scriptMergePuzzle = ""
+    // Tự động bấm OK nếu Cloudflare đã xanh, và thu thập cả ảnh Canvas lẫn ảnh IMG thường
+    var scriptExtract = ""
         + "window.open = function() { return null; };"
-        + "window._vbookImages = null;"
-        + "var _step = 0;"
+        + "window._vbookResult = null;"
+        + "var _tick = 0;"
         + "var _timer = setInterval(function() {"
         + "   var btns = document.querySelectorAll('button, a');"
         + "   var clicked = false;"
@@ -29,67 +29,67 @@ function execute(url) {
         + "       }"
         + "   }"
         + "   var containers = document.querySelectorAll('[id^=\"puzzle-container-img-\"]');"
-        + "   if (!clicked && containers.length > 0) {"
+        + "   var normalImgs = document.querySelectorAll('img');"
+        + "   var validImgs = [];"
+        + "   for (var k = 0; k < normalImgs.length; k++) {"
+        + "       var s = normalImgs[k].getAttribute('data-src') || normalImgs[k].getAttribute('src') || '';"
+        + "       if (s.indexOf('http') === 0 && s.indexOf('.gif') < 0 && s.indexOf('/gifs/') < 0 && s.indexOf('/covers/') < 0 && s.indexOf('logo') < 0 && s.indexOf('icon') < 0) {"
+        + "           validImgs.push(s);"
+        + "       }"
+        + "   }"
+        + "   if (!clicked && (containers.length > 0 || validImgs.length >= 3)) {"
         + "       window.scrollBy(0, 2500);"
-        + "       _step++;"
-        + "       if (_step >= 4) {"
+        + "       _tick++;"
+        + "       if (_tick >= 3) {"
         + "           clearInterval(_timer);"
-        + "           var result = [];"
-        + "           for (var c = 0; c < containers.length; c++) {"
-        + "               var box = containers[c];"
-        + "               var pieces = box.querySelectorAll('canvas.puzzle-piece');"
-        + "               if (pieces.length === 0) continue;"
-        + "               var origW = parseInt(box.getAttribute('data-original-width')) || box.offsetWidth;"
-        + "               var origH = parseInt(box.getAttribute('data-original-height')) || box.offsetHeight;"
-        + "               var boxW = box.offsetWidth || origW;"
-        + "               var boxH = box.offsetHeight || origH;"
-        + "               var scaleX = origW / boxW;"
-        + "               var scaleY = origH / boxH;"
-        + "               var merged = document.createElement('canvas');"
-        + "               merged.width = origW;"
-        + "               merged.height = origH;"
-        + "               var ctx = merged.getContext('2d');"
-        + "               for (var p = 0; p < pieces.length; p++) {"
-        + "                   var piece = pieces[p];"
-        + "                   var left = parseFloat(piece.style.left) || 0;"
-        + "                   var top = parseFloat(piece.style.top) || 0;"
-        + "                   var pw = parseFloat(piece.style.width) || piece.width;"
-        + "                   var ph = parseFloat(piece.style.height) || piece.height;"
-        + "                   ctx.drawImage(piece, Math.round(left * scaleX), Math.round(top * scaleY), Math.round(pw * scaleX), Math.round(ph * scaleY));"
+        + "           var out = [];"
+        + "           if (containers.length > 0) {"
+        + "               for (var c = 0; c < containers.length; c++) {"
+        + "                   var box = containers[c];"
+        + "                   var pieces = box.querySelectorAll('canvas.puzzle-piece');"
+        + "                   if (pieces.length === 0) continue;"
+        + "                   var origW = parseInt(box.getAttribute('data-original-width')) || box.offsetWidth;"
+        + "                   var origH = parseInt(box.getAttribute('data-original-height')) || box.offsetHeight;"
+        + "                   var scaleX = origW / (box.offsetWidth || origW);"
+        + "                   var scaleY = origH / (box.offsetHeight || origH);"
+        + "                   var merged = document.createElement('canvas');"
+        + "                   merged.width = origW; merged.height = origH;"
+        + "                   var ctx = merged.getContext('2d');"
+        + "                   for (var p = 0; p < pieces.length; p++) {"
+        + "                       var pc = pieces[p];"
+        + "                       ctx.drawImage(pc, Math.round((parseFloat(pc.style.left)||0)*scaleX), Math.round((parseFloat(pc.style.top)||0)*scaleY), Math.round((parseFloat(pc.style.width)||pc.width)*scaleX), Math.round((parseFloat(pc.style.height)||pc.height)*scaleY));"
+        + "                   }"
+        + "                   out.push(merged.toDataURL('image/jpeg', 0.85));"
         + "               }"
-        + "               result.push(merged.toDataURL('image/jpeg', 0.85));"
+        + "           } else {"
+        + "               out = validImgs;"
         + "           }"
-        + "           window._vbookImages = JSON.stringify(result);"
+        + "           window._vbookResult = JSON.stringify(out);"
         + "       }"
         + "   }"
         + "}, 1200);";
 
-    browser.callJs(scriptMergePuzzle, 2000);
+    browser.callJs(scriptExtract, 2000);
 
-    var rawJson = null;
-    // Chờ linh hoạt tối đa ~25 giây để bấm xong xác minh và ghép xong toàn bộ trang canvas
-    for (var t = 0; t < 17; t++) {
-        var res = browser.callJs("return window._vbookImages;", 1500);
-        if (res && res !== "null" && res !== "undefined" && res.length > 10) {
-            rawJson = res;
+    var raw = null;
+    for (var t = 0; t < 15; t++) {
+        var r = browser.callJs("return window._vbookResult;", 1500);
+        if (r && r !== "null" && r !== "undefined" && r.length > 10) {
+            raw = r;
             break;
         }
     }
 
+    var pageTitle = browser.callJs("return document.title;", 1000);
     browser.close();
 
-    if (!rawJson) {
-        return Response.error("Chưa ghép được ảnh puzzle (hoặc còn kẹt xác minh) tại: " + url);
+    if (!raw) {
+        return Response.error("Kẹt xác minh Cloudflare (Title: " + pageTitle + "). Hãy bấm nút 'Trang nguồn' bên dưới, bấm OK 1 lần rồi quay lại bấm 'Tải lại'!");
     }
 
-    try {
-        var data = JSON.parse(rawJson);
-        if (data && data.length > 0) {
-            return Response.success(data);
-        }
-    } catch (e) {
-        return Response.error("Lỗi giải mã dữ liệu ảnh: " + e.message);
+    var data = JSON.parse(raw);
+    if (data && data.length > 0) {
+        return Response.success(data);
     }
-
-    return Response.error("Danh sách ảnh puzzle rỗng tại: " + url);
+    return Response.error("Không tìm thấy ảnh sau khi vượt xác minh tại: " + url);
 }
